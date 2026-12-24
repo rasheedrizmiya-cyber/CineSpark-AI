@@ -2,134 +2,135 @@ package com.cinesparkai;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Intent;
-import android.net.Uri;
 import android.widget.*;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
+    private EditText prompt;
+    private Spinner duration;
+    private TextView creditsText, statusText;
+    private SharedPreferences prefs;
+    private static final int DAILY_CREDITS = 5;
 
-    EditText idea;
-    TextView output;
-    Spinner style, duration;
-
-    @Override
-    public void onCreate(Bundle saved) {
-        super.onCreate(saved);
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("cinespark", MODE_PRIVATE);
+        refreshDailyCredits();
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(28, 34, 28, 30);
+        page.setBackgroundColor(Color.rgb(13, 17, 32));
+        scroll.addView(page);
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(30, 40, 30, 30);
-        layout.setBackgroundColor(Color.rgb(18,18,32));
-        scroll.addView(layout);
+        TextView brand = new TextView(this);
+        brand.setText("CINESPARK AI");
+        brand.setTextColor(Color.WHITE);
+        brand.setTextSize(27);
+        brand.setTypeface(null, Typeface.BOLD);
+        page.addView(brand);
 
-        TextView title = new TextView(this);
-        title.setText("🎬 CineSpark AI");
-        title.setTextSize(28);
-        title.setTextColor(Color.WHITE);
-        layout.addView(title);
+        TextView subtitle = new TextView(this);
+        subtitle.setText("One prompt. One complete video.");
+        subtitle.setTextColor(Color.LTGRAY);
+        subtitle.setTextSize(14);
+        subtitle.setPadding(0, 5, 0, 22);
+        page.addView(subtitle);
 
-        idea = new EditText(this);
-        idea.setHint("Enter your video idea");
-        idea.setTextColor(Color.WHITE);
-        idea.setHintTextColor(Color.GRAY);
-        idea.setSingleLine(false);
-        idea.setMinLines(1);
-        idea.setMaxLines(3);
-        layout.addView(idea);
+        creditsText = new TextView(this);
+        creditsText.setTextColor(Color.rgb(120, 230, 190));
+        creditsText.setTextSize(17);
+        creditsText.setTypeface(null, Typeface.BOLD);
+        creditsText.setPadding(0, 12, 0, 18);
+        page.addView(creditsText);
+        updateCreditsLabel();
 
-        style = new Spinner(this);
-        style.setAdapter(new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_dropdown_item,
-                new String[]{"Sinhala Comedy","Chimpanzee Comedy","Islamic Reminder"}));
-        layout.addView(style);
+        label(page, "YOUR VIDEO PROMPT");
+        prompt = new EditText(this);
+        prompt.setHint("Describe the complete video you want...");
+        prompt.setHintTextColor(Color.GRAY);
+        prompt.setTextColor(Color.WHITE);
+        prompt.setTextSize(16);
+        prompt.setGravity(Gravity.TOP);
+        prompt.setMinLines(5);
+        prompt.setPadding(16, 14, 16, 14);
+        prompt.setBackgroundColor(Color.rgb(31, 38, 59));
+        page.addView(prompt, new LinearLayout.LayoutParams(-1, -2));
 
+        label(page, "VIDEO DURATION");
         duration = new Spinner(this);
-        duration.setAdapter(new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_dropdown_item,
-                new String[]{"7 seconds","10 seconds","15 seconds","30 seconds"}));
-        layout.addView(duration);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item,
+                new String[]{"15 seconds", "30 seconds"});
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        duration.setAdapter(adapter);
+        page.addView(duration);
 
         Button generate = new Button(this);
-        generate.setText("GENERATE VIDEO PROMPT");
-        layout.addView(generate);
+        generate.setText("GENERATE VIDEO");
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
+        gp.setMargins(0, 24, 0, 12);
+        page.addView(generate, gp);
 
-        output = new TextView(this);
-        output.setTextColor(Color.WHITE);
-        output.setTextSize(15);
-        output.setPadding(0, 20, 0, 20);
-        layout.addView(output);
+        statusText = new TextView(this);
+        statusText.setText("Video engine setup required");
+        statusText.setTextColor(Color.rgb(255, 205, 120));
+        statusText.setTextSize(14);
+        statusText.setPadding(0, 8, 0, 8);
+        page.addView(statusText);
 
-        Button copy = new Button(this);
-        copy.setText("COPY PROMPT");
-        layout.addView(copy);
-
-        Button video = new Button(this);
-        video.setText("CREATE VIDEO ONLINE");
-        layout.addView(video);
+        TextView note = new TextView(this);
+        note.setText("Daily allowance: 5 generations. One credit is used only when a video is successfully generated. Your selected duration does not change the credit cost.");
+        note.setTextColor(Color.LTGRAY);
+        note.setTextSize(13);
+        note.setPadding(0, 18, 0, 0);
+        page.addView(note);
 
         generate.setOnClickListener(v -> {
-            String ideaText = idea.getText().toString().trim();
-            if (ideaText.isEmpty()) {
-                idea.setError("Enter your video idea first");
-                idea.requestFocus();
+            if (prompt.getText().toString().trim().isEmpty()) {
+                prompt.setError("Enter a video prompt");
                 return;
             }
-
-            String selectedDuration = duration.getSelectedItem().toString();
-            int totalSeconds = Integer.parseInt(selectedDuration.split(" ")[0]);
-            int clipCount = (totalSeconds + 9) / 10;
-            StringBuilder prompt = new StringBuilder();
-            prompt.append("Create a ").append(totalSeconds)
-                    .append("-second vertical 9:16 video in ")
-                    .append(style.getSelectedItem()).append(" style. Idea: ")
-                    .append(ideaText).append(".\\n");
-            prompt.append("IMPORTANT: The full finished video must be ")
-                    .append(totalSeconds).append(" seconds. Google Flow generation is limited to clips of up to 10 seconds, so create ")
-                    .append(clipCount).append(" separate clip prompt(s), each no longer than 10 seconds, then join them in order in a video editor.\\n");
-            int remaining = totalSeconds;
-            int start = 0;
-            for (int i = 1; i <= clipCount; i++) {
-                int clipLength = Math.min(10, remaining);
-                prompt.append("CLIP ").append(i).append(" (")
-                        .append(clipLength).append(" seconds, timeline ")
-                        .append(start).append("-").append(start + clipLength)
-                        .append(" seconds): Keep character appearance, clothing, location, lighting and story continuity consistent. Include clear Sinhala dialogue and timed actions.\\n");
-                remaining -= clipLength;
-                start += clipLength;
-            }
-            prompt.append("Make the transitions between clips seamless and end with a satisfying conclusion.");
-            output.setText(prompt.toString());
-
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.hideSoftInputFromWindow(idea.getWindowToken(), 0);
-            idea.clearFocus();
-            scroll.post(() -> scroll.smoothScrollTo(0, generate.getBottom()));
+            InputMethodManager imm = (InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(prompt.getWindowToken(), 0);
+            statusText.setText("The video-generation service is not connected yet. No credit has been used.");
+            Toast.makeText(this, "Backend connection is still required.", Toast.LENGTH_LONG).show();
         });
-
-        copy.setOnClickListener(v -> {
-            if (output.getText().length() == 0) {
-                Toast.makeText(this, "Generate a prompt first", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("Prompt", output.getText()));
-            Toast.makeText(this, "Copied!", Toast.LENGTH_SHORT).show();
-        });
-
-        video.setOnClickListener(v ->
-                startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://labs.google/fx/tools/flow"))));
 
         setContentView(scroll);
+    }
+
+    private void refreshDailyCredits() {
+        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        String savedDay = prefs.getString("credit_day", "");
+        if (!today.equals(savedDay)) {
+            prefs.edit().putString("credit_day", today)
+                    .putInt("credits_left", DAILY_CREDITS).apply();
+        }
+    }
+
+    private void updateCreditsLabel() {
+        creditsText.setText("✦  " + prefs.getInt("credits_left", DAILY_CREDITS) + " / 5 DAILY CREDITS");
+    }
+
+    private void label(LinearLayout parent, String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(13);
+        t.setTypeface(null, Typeface.BOLD);
+        t.setPadding(0, 18, 0, 8);
+        parent.addView(t);
     }
 }
