@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
         duration = new Spinner(this);
         duration.setAdapter(new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_dropdown_item,
-                new String[]{"7 seconds","10 seconds","15 seconds","30 seconds"}));
+                new String[]{"7 seconds","10 seconds"}));
         layout.addView(duration);
 
         Button generate = new Button(this);
@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
             output.setText("Create a " + duration.getSelectedItem()
                     + " vertical 9:16 video in " + style.getSelectedItem()
                     + " style. Idea: " + ideaText
-                    + ". Use expressive characters, natural movements, clear Sinhala dialogue, funny reactions and a surprising ending.");
+                    + ". Keep the entire video and timeline within the selected duration, maximum 10 seconds. Use timed scene sections, expressive characters, natural movements, clear Sinhala dialogue, funny reactions and a surprising ending.");
 
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.hideSoftInputFromWindow(idea.getWindowToken(), 0);
