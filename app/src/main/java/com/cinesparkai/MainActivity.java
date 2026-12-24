@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
         duration = new Spinner(this);
         duration.setAdapter(new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_dropdown_item,
-                new String[]{"7 seconds","10 seconds"}));
+                new String[]{"7 seconds","10 seconds","15 seconds","30 seconds"}));
         layout.addView(duration);
 
         Button generate = new Button(this);
@@ -85,10 +85,30 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            output.setText("Create a " + duration.getSelectedItem()
-                    + " vertical 9:16 video in " + style.getSelectedItem()
-                    + " style. Idea: " + ideaText
-                    + ". Keep the entire video and timeline within the selected duration, maximum 10 seconds. Use timed scene sections, expressive characters, natural movements, clear Sinhala dialogue, funny reactions and a surprising ending.");
+            String selectedDuration = duration.getSelectedItem().toString();
+            int totalSeconds = Integer.parseInt(selectedDuration.split(" ")[0]);
+            int clipCount = (totalSeconds + 9) / 10;
+            StringBuilder prompt = new StringBuilder();
+            prompt.append("Create a ").append(totalSeconds)
+                    .append("-second vertical 9:16 video in ")
+                    .append(style.getSelectedItem()).append(" style. Idea: ")
+                    .append(ideaText).append(".\\n");
+            prompt.append("IMPORTANT: The full finished video must be ")
+                    .append(totalSeconds).append(" seconds. Google Flow generation is limited to clips of up to 10 seconds, so create ")
+                    .append(clipCount).append(" separate clip prompt(s), each no longer than 10 seconds, then join them in order in a video editor.\\n");
+            int remaining = totalSeconds;
+            int start = 0;
+            for (int i = 1; i <= clipCount; i++) {
+                int clipLength = Math.min(10, remaining);
+                prompt.append("CLIP ").append(i).append(" (")
+                        .append(clipLength).append(" seconds, timeline ")
+                        .append(start).append("-").append(start + clipLength)
+                        .append(" seconds): Keep character appearance, clothing, location, lighting and story continuity consistent. Include clear Sinhala dialogue and timed actions.\\n");
+                remaining -= clipLength;
+                start += clipLength;
+            }
+            prompt.append("Make the transitions between clips seamless and end with a satisfying conclusion.");
+            output.setText(prompt.toString());
 
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.hideSoftInputFromWindow(idea.getWindowToken(), 0);
